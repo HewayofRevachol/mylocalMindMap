@@ -151,4 +151,89 @@ export const api = {
     const res = await fetch('/api/admin/backup', { method: 'POST' });
     return handleJson(res);
   },
+
+  async getLanSyncStatus(): Promise<LanSyncStatus> {
+    const res = await fetch('/api/admin/sync/status');
+    return handleJson(res);
+  },
+
+  async enableLanSync(): Promise<LanSyncStatus> {
+    const res = await fetch('/api/admin/sync/enable', { method: 'POST' });
+    return handleJson(res);
+  },
+
+  async disableLanSync(): Promise<LanSyncStatus> {
+    const res = await fetch('/api/admin/sync/disable', { method: 'POST' });
+    return handleJson(res);
+  },
+
+  async refreshLanPairCode(): Promise<LanSyncStatus> {
+    const res = await fetch('/api/admin/sync/pair-code', { method: 'POST' });
+    return handleJson(res);
+  },
+
+  async deleteLanSyncDevice(id: string): Promise<void> {
+    const res = await fetch(`/api/admin/sync/devices/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await handleJson<{ deleted: boolean }>(res);
+  },
+
+  async getUsbSyncStatus(): Promise<UsbSyncStatus> {
+    const res = await fetch('/api/admin/sync/usb/status');
+    return handleJson(res);
+  },
+
+  async connectUsbSync(): Promise<{ usb: UsbSyncStatus; sync: LanSyncStatus }> {
+    const res = await fetch('/api/admin/sync/usb/connect', { method: 'POST' });
+    return handleJson(res);
+  },
+
+  async exportOfflineSyncBundle(): Promise<string> {
+    const res = await fetch('/api/admin/sync/file/export');
+    if (!res.ok) throw new Error(`导出同步包失败 (${res.status})`);
+    return res.text();
+  },
+
+  async importOfflineMobileSync(jsonText: string): Promise<{ applied_patches: number; applied_revlogs: number; replayed_cards: number }> {
+    const res = await fetch('/api/admin/sync/file/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: jsonText,
+    });
+    return handleJson(res);
+  },
 };
+
+export interface UsbDeviceInfo {
+  serial: string;
+  state: string;
+  model: string;
+  reversed: boolean;
+  error?: string;
+}
+
+export interface UsbSyncStatus {
+  adb_found: boolean;
+  adb_path?: string;
+  port: number;
+  reverse_url: string;
+  devices: UsbDeviceInfo[];
+  message?: string;
+}
+
+export interface LanSyncDevice {
+  id: string;
+  name: string;
+  created_at: number;
+  last_sync_at: number;
+}
+
+export interface LanSyncStatus {
+  enabled: boolean;
+  port: number;
+  server_id: string;
+  urls: string[];
+  pair_code?: string;
+  pair_expires_at?: number;
+  qr_payload?: string;
+  devices: LanSyncDevice[];
+}

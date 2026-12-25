@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"mindmap-local/backend/internal/db"
 	"mindmap-local/backend/internal/repo"
 	"mindmap-local/backend/internal/srs"
+	lansync "mindmap-local/backend/internal/sync"
 	"mindmap-local/backend/internal/web"
 )
 
@@ -34,6 +36,7 @@ func main() {
 	}
 
 	port := flag.String("port", defaultPort, "HTTP listen port on 127.0.0.1")
+	syncPortFlag := flag.Int("sync-port", 0, "LAN sync HTTP port (default: port + 1)")
 	dbPath := flag.String("db", defaultDB, "SQLite database path")
 	backupDir := flag.String("backup-dir", defaultBackupDir, "Hot backup directory")
 	flag.Parse()
@@ -83,8 +86,23 @@ func main() {
 		}
 	}()
 
+	syncPort := *syncPortFlag
+	if syncPort <= 0 {
+		if p, err := strconv.Atoi(*port); err == nil && p > 0 {
+			syncPort = p + 1
+		} else {
+			syncPort = 18428
+		}
+	}
+	syncMgr, err := lansync.NewManager(database.SQL, repository, srsService, syncPort)
+	if err != nil {
+		log.Fatalf("failed to init lan sync manager: %v", err)
+	}
+	syncMgr.AutoStartIfEnabled()
+
 	mux := http.NewServeMux()
 	apiServer := api.NewServer(database, repository, srsService, *backupDir)
+	apiServer.SetSyncManager(syncMgr)
 	apiServer.RegisterRoutes(mux)
 	mux.Handle("/", web.Handler())
 
@@ -114,6 +132,7 @@ func main() {
 	}
 
 	close(stopBg)
+	_ = syncMgr.Shutdown()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(ctx); err != nil {

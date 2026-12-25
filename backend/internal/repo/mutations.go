@@ -48,8 +48,8 @@ func (r *Repository) ApplyMutations(ctx context.Context, mapID string, req model
 		_, err := tx.ExecContext(ctx, `
 			INSERT INTO nodes (
 				id, map_id, parent_id, node_role, side, sort_order,
-				content_json, collapsed, is_recall, mastery, style_json, updated_at, deleted_at
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				content_json, collapsed, is_recall, mastery, style_json, updated_at, learning_updated_at, deleted_at
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(id) DO UPDATE SET
 				parent_id = excluded.parent_id,
 				node_role = excluded.node_role,
@@ -61,10 +61,17 @@ func (r *Repository) ApplyMutations(ctx context.Context, mapID string, req model
 				mastery = excluded.mastery,
 				style_json = excluded.style_json,
 				updated_at = excluded.updated_at,
+				learning_updated_at = CASE
+					WHEN nodes.collapsed != excluded.collapsed
+					  OR nodes.is_recall != excluded.is_recall
+					  OR nodes.mastery != excluded.mastery
+					THEN excluded.updated_at
+					ELSE nodes.learning_updated_at
+				END,
 				deleted_at = excluded.deleted_at
 			WHERE nodes.map_id = excluded.map_id`,
 			n.ID, mapID, n.ParentID, n.NodeRole, n.Side, n.SortOrder,
-			n.ContentJSON, n.Collapsed, n.IsRecall, n.Mastery, n.StyleJSON, n.UpdatedAt, n.DeletedAt,
+			n.ContentJSON, n.Collapsed, n.IsRecall, n.Mastery, n.StyleJSON, n.UpdatedAt, n.UpdatedAt, n.DeletedAt,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("upsert node %s: %w", n.ID, err)

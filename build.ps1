@@ -28,7 +28,7 @@ if (-not (Test-Path $OutDir)) {
 }
 
 Push-Location (Join-Path $Root "backend")
-& $GoExe build -ldflags="-s -w" -o $OutPath ./cmd/server
+& $GoExe build -buildvcs=false -ldflags="-s -w" -o $OutPath ./cmd/server
 if ($LASTEXITCODE -ne 0) { throw "Go build failed" }
 Pop-Location
 

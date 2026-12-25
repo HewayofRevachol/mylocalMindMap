@@ -30,6 +30,7 @@ import { CramDock } from './CramDock';
 import { LinkDrawer } from './LinkDrawer';
 import { ReviewDock } from './ReviewDock';
 import { SearchModal } from './SearchModal';
+import { SyncModal } from './SyncModal';
 import { TopBar } from './TopBar';
 import './styles.css';
 
@@ -54,6 +55,7 @@ export function App() {
   const [hasOtherTab, setHasOtherTab] = useState(false);
   const [linkDrawerOpen, setLinkDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const syncRef = useRef<SyncService | null>(null);
@@ -507,6 +509,7 @@ export function App() {
         onExport={(fmt) => void handleExport(fmt)}
         onImport={() => fileInputRef.current?.click()}
         onBackup={() => void handleBackup()}
+        onOpenPhoneSync={() => setSyncModalOpen(true)}
         onTogglePanMode={() =>
           store.updateSession((s) => {
             s.panWithLeftDrag = !s.panWithLeftDrag;
@@ -602,6 +605,10 @@ export function App() {
           }}
           onClose={() => setSearchOpen(false)}
         />
+      )}
+
+      {syncModalOpen && (
+        <SyncModal onClose={() => setSyncModalOpen(false)} onNotify={showToast} />
       )}
 
       {toast && (

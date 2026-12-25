@@ -91,52 +91,229 @@ function shuffleInPlace<T>(arr: T[]): void {
   }
 }
 
+function getOrderedChildrenForCram(doc: DocState, parentId: string) {
+  const children = getSortedChildren(doc, parentId);
+  if (doc.map.layout_type === 'mindmap_balanced' && parentId === doc.map.root_id) {
+    return [
+      ...children.filter((c) => c.side !== 'left'),
+      ...children.filter((c) => c.side === 'left'),
+    ];
+  }
+  return children;
+}
+
+function getSummariesByEndIndex(
+  children: Array<{ id: string }>,
+  indices: DerivedIndices,
+  parentId: string,
+): { afterChild: Map<number, string[]>; trailing: string[] } {
+  const idxMap = new Map<string, number>();
+  children.forEach((c, i) => idxMap.set(c.id, i));
+  const byEnd = new Map<number, Array<{ rootId: string; span: number }>>();
+  const trailing: string[] = [];
+
+  for (const sum of indices.summariesByParent.get(parentId) ?? []) {
+    const s = idxMap.get(sum.start_node_id);
+    const e = idxMap.get(sum.end_node_id);
+    if (s === undefined || e === undefined) {
+      trailing.push(sum.summary_root_id);
+      continue;
+    }
+    const endIdx = Math.max(s, e);
+    const span = Math.abs(e - s);
+    let list = byEnd.get(endIdx);
+    if (!list) {
+      list = [];
+      byEnd.set(endIdx, list);
+    }
+    list.push({ rootId: sum.summary_root_id, span });
+  }
+
+  const afterChild = new Map<number, string[]>();
+  for (const [endIdx, list] of byEnd.entries()) {
+    list.sort((a, b) => a.span - b.span);
+    afterChild.set(
+      endIdx,
+      list.map((x) => x.rootId),
+    );
+  }
+  return { afterChild, trailing };
+}
+
+function computeDfsRank(doc: DocState, indices: DerivedIndices): Map<string, number> {
+  const rank = new Map<string, number>();
+  let seq = 0;
+  const walk = (id: string) => {
+    if (rank.has(id)) return;
+    const n = doc.nodes[id];
+    if (!n || n.deleted_at !== null) return;
+    rank.set(id, seq++);
+    const children = getOrderedChildrenForCram(doc, id);
+    const { afterChild, trailing } = getSummariesByEndIndex(children, indices, id);
+    children.forEach((ch, idx) => {
+      walk(ch.id);
+      for (const srid of afterChild.get(idx) ?? []) walk(srid);
+    });
+    for (const srid of trailing) walk(srid);
+  };
+  walk(doc.map.root_id);
+  return rank;
+}
+
 export function buildCramGroups(
   doc: DocState,
   indices: DerivedIndices,
   scopeNodeIds: string[],
   shuffled: boolean,
 ): CramGroup[] {
-  const roots = scopeNodeIds.length > 0 ? scopeNodeIds : [doc.map.root_id];
-  const visited = new Set<string>();
-  const parentOrder: string[] = [];
-  const itemsByParent = new Map<string, string[]>();
+  const rankMap = scopeNodeIds.length > 1 ? computeDfsRank(doc, indices) : null;
+  const roots =
+    scopeNodeIds.length > 0
+      ? [...scopeNodeIds].sort(
+          (a, b) => (rankMap?.get(a) ?? Number.MAX_SAFE_INTEGER) - (rankMap?.get(b) ?? Number.MAX_SAFE_INTEGER),
+        )
+      : [doc.map.root_id];
 
-  const recordRecallNode = (nodeId: string) => {
-    const n = doc.nodes[nodeId];
-    if (!n || n.deleted_at !== null || n.is_recall !== 1) return;
-    let stemId = n.parent_id;
-    if (!stemId && n.node_role === 'summary_root') {
-      stemId = indices.summaryByRootId.get(n.id)?.parent_id ?? doc.map.root_id;
-    }
-    if (!stemId) stemId = doc.map.root_id;
-    let list = itemsByParent.get(stemId);
-    if (!list) {
-      list = [];
-      itemsByParent.set(stemId, list);
-      parentOrder.push(stemId);
-    }
-    list.push(nodeId);
-  };
-
-  const dfs = (id: string) => {
-    if (visited.has(id)) return;
+  const anyRecallMemo = new Map<string, boolean>();
+  const visitingRecall = new Set<string>();
+  const hasAnyRecall = (id: string): boolean => {
+    const cached = anyRecallMemo.get(id);
+    if (cached !== undefined) return cached;
+    if (visitingRecall.has(id)) return false;
     const n = doc.nodes[id];
-    if (!n || n.deleted_at !== null) return;
-    visited.add(id);
-    recordRecallNode(id);
-    for (const ch of getSortedChildren(doc, id)) dfs(ch.id);
-    for (const sum of indices.summariesByParent.get(id) ?? []) dfs(sum.summary_root_id);
+    if (!n || n.deleted_at !== null) return false;
+    visitingRecall.add(id);
+    let found = n.is_recall === 1;
+    if (!found) {
+      for (const ch of indices.childrenByParent.get(id) ?? []) {
+        if (hasAnyRecall(ch.id)) {
+          found = true;
+          break;
+        }
+      }
+    }
+    if (!found) {
+      for (const sum of indices.summariesByParent.get(id) ?? []) {
+        if (hasAnyRecall(sum.summary_root_id)) {
+          found = true;
+          break;
+        }
+      }
+    }
+    visitingRecall.delete(id);
+    anyRecallMemo.set(id, found);
+    return found;
   };
 
-  for (const r of roots) dfs(r);
+  const hasRecallDescendant = (id: string): boolean => {
+    for (const ch of indices.childrenByParent.get(id) ?? []) {
+      if (hasAnyRecall(ch.id)) return true;
+    }
+    for (const sum of indices.summariesByParent.get(id) ?? []) {
+      if (hasAnyRecall(sum.summary_root_id)) return true;
+    }
+    return false;
+  };
 
-  const groups: CramGroup[] = parentOrder.map((pid) => ({
-    parentId: pid,
-    itemNodeIds: itemsByParent.get(pid) ?? [],
-    lapses: 0,
-    attempts: 0,
-  }));
+  const visited = new Set<string>();
+  const groups: CramGroup[] = [];
+  const pushGroup = (parentId: string, itemNodeIds: string[]) => {
+    if (itemNodeIds.length > 0) {
+      groups.push({ parentId, itemNodeIds, lapses: 0, attempts: 0 });
+    }
+  };
+
+  const visitSummaryRoot = (ownerParentId: string, srid: string) => {
+    if (visited.has(srid)) return;
+    const sn = doc.nodes[srid];
+    if (!sn || sn.deleted_at !== null) return;
+    visited.add(srid);
+    if (sn.is_recall === 1) pushGroup(ownerParentId, [srid]);
+    if (hasRecallDescendant(srid)) traverseChildren(srid);
+  };
+
+  const traverseChildren = (parentId: string) => {
+    const children = getOrderedChildrenForCram(doc, parentId);
+    const { afterChild, trailing } = getSummariesByEndIndex(children, indices, parentId);
+    let pending: string[] = [];
+    const flush = () => {
+      if (pending.length > 0) {
+        pushGroup(parentId, pending);
+        pending = [];
+      }
+    };
+
+    children.forEach((ch, idx) => {
+      if (!visited.has(ch.id) && ch.deleted_at === null) {
+        visited.add(ch.id);
+        const childHasDesc = hasRecallDescendant(ch.id);
+        if (ch.is_recall === 1) {
+          pending.push(ch.id);
+          if (childHasDesc) {
+            flush();
+            traverseChildren(ch.id);
+          }
+        } else if (childHasDesc) {
+          flush();
+          traverseChildren(ch.id);
+        }
+      }
+      const endingSums = afterChild.get(idx);
+      if (endingSums && endingSums.length > 0) {
+        flush();
+        for (const srid of endingSums) visitSummaryRoot(parentId, srid);
+      }
+    });
+    flush();
+    for (const srid of trailing) visitSummaryRoot(parentId, srid);
+  };
+
+  let pendingRootStem: string | null = null;
+  let pendingRootItems: string[] = [];
+  const flushRootPending = () => {
+    if (pendingRootStem !== null && pendingRootItems.length > 0) {
+      pushGroup(pendingRootStem, pendingRootItems);
+    }
+    pendingRootStem = null;
+    pendingRootItems = [];
+  };
+
+  for (const r of roots) {
+    if (visited.has(r)) continue;
+    const rn = doc.nodes[r];
+    if (!rn || rn.deleted_at !== null) continue;
+    visited.add(r);
+    let stemId = rn.parent_id;
+    if (!stemId && rn.node_role === 'summary_root') {
+      stemId = indices.summaryByRootId.get(rn.id)?.parent_id ?? doc.map.root_id;
+    }
+    const resolvedStem = stemId ?? doc.map.root_id;
+    const rootHasDesc = hasRecallDescendant(r);
+
+    if (rn.node_role === 'summary_root') {
+      flushRootPending();
+      if (rn.is_recall === 1) pushGroup(resolvedStem, [r]);
+      if (rootHasDesc) traverseChildren(r);
+      continue;
+    }
+
+    if (rn.is_recall === 1) {
+      if (pendingRootStem !== resolvedStem) {
+        flushRootPending();
+        pendingRootStem = resolvedStem;
+      }
+      pendingRootItems.push(r);
+      if (rootHasDesc) {
+        flushRootPending();
+        traverseChildren(r);
+      }
+    } else if (rootHasDesc) {
+      flushRootPending();
+      traverseChildren(r);
+    }
+  }
+  flushRootPending();
+
   if (shuffled) shuffleInPlace(groups);
   return groups;
 }
@@ -162,8 +339,8 @@ export function startCramSession(
   scopeLabel: string,
   opts?: { targetStreak?: 1 | 2 | 3; maskStyle?: CramMaskStyle; shuffled?: boolean },
 ): CramSessionState {
-  const workingSetSize = 4;
   const fresh = cloneGroups(groups);
+  const workingSetSize = fresh.length;
   const itemStats: Record<string, CramItemStat> = {};
   let totalItems = 0;
   for (const g of fresh) {

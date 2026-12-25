@@ -121,3 +121,26 @@ CREATE TABLE IF NOT EXISTS srs_revlogs (
     review_time INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_srs_revlogs_node_time ON srs_revlogs(node_id, review_time DESC);
+
+-- 9. 局域网同步元数据与设备表
+CREATE TABLE IF NOT EXISTS sync_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sync_devices (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL,
+    last_sync_at INTEGER NOT NULL
+);
+
+-- 10. FSRS 撤回墓碑表（防止双端同步时已撤回日志复活）
+CREATE TABLE IF NOT EXISTS srs_revlog_tombstones (
+    revlog_id TEXT PRIMARY KEY,
+    node_id TEXT NOT NULL,
+    map_id TEXT NOT NULL,
+    deleted_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_srs_tombstones_map ON srs_revlog_tombstones(map_id);

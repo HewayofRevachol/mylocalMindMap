@@ -11,17 +11,23 @@ import (
 	"mindmap-local/backend/internal/model"
 	"mindmap-local/backend/internal/repo"
 	"mindmap-local/backend/internal/srs"
+	lansync "mindmap-local/backend/internal/sync"
 )
 
 type Server struct {
 	db        *db.Database
 	repo      *repo.Repository
 	srs       *srs.Service
+	syncMgr   *lansync.Manager
 	backupDir string
 }
 
 func NewServer(database *db.Database, r *repo.Repository, s *srs.Service, backupDir string) *Server {
 	return &Server{db: database, repo: r, srs: s, backupDir: backupDir}
+}
+
+func (s *Server) SetSyncManager(m *lansync.Manager) {
+	s.syncMgr = m
 }
 
 func (s *Server) RegisterRoutes(mux *http.ServeMux) {
@@ -39,6 +45,15 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/srs/{nodeId}/review", s.handleSRSReview)
 	mux.HandleFunc("POST /api/srs/{nodeId}/undo", s.handleSRSUndo)
 	mux.HandleFunc("POST /api/admin/backup", s.handleBackup)
+	mux.HandleFunc("GET /api/admin/sync/status", s.handleAdminSyncStatus)
+	mux.HandleFunc("POST /api/admin/sync/enable", s.handleAdminSyncEnable)
+	mux.HandleFunc("POST /api/admin/sync/disable", s.handleAdminSyncDisable)
+	mux.HandleFunc("POST /api/admin/sync/pair-code", s.handleAdminSyncPairCode)
+	mux.HandleFunc("DELETE /api/admin/sync/devices/{id}", s.handleAdminSyncDeleteDevice)
+	mux.HandleFunc("GET /api/admin/sync/usb/status", s.handleAdminUSBStatus)
+	mux.HandleFunc("POST /api/admin/sync/usb/connect", s.handleAdminUSBConnect)
+	mux.HandleFunc("GET /api/admin/sync/file/export", s.handleAdminSyncFileExport)
+	mux.HandleFunc("POST /api/admin/sync/file/import", s.handleAdminSyncFileImport)
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -283,4 +298,133 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"backup_path": path})
+}
+
+func (s *Server) handleAdminSyncStatus(w http.ResponseWriter, r *http.Request) {
+	if s.syncMgr == nil {
+		writeError(w, http.StatusServiceUnavailable, "sync manager not configured")
+		return
+	}
+	st, err := s.syncMgr.AdminStatus(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
+func (s *Server) handleAdminSyncEnable(w http.ResponseWriter, _ *http.Request) {
+	if s.syncMgr == nil {
+		writeError(w, http.StatusServiceUnavailable, "sync manager not configured")
+		return
+	}
+	st, err := s.syncMgr.Enable()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
+func (s *Server) handleAdminSyncDisable(w http.ResponseWriter, r *http.Request) {
+	if s.syncMgr == nil {
+		writeError(w, http.StatusServiceUnavailable, "sync manager not configured")
+		return
+	}
+	if err := s.syncMgr.Disable(); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	st, err := s.syncMgr.AdminStatus(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
+func (s *Server) handleAdminSyncPairCode(w http.ResponseWriter, _ *http.Request) {
+	if s.syncMgr == nil {
+		writeError(w, http.StatusServiceUnavailable, "sync manager not configured")
+		return
+	}
+	st, err := s.syncMgr.RefreshPairCode()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
+func (s *Server) handleAdminSyncDeleteDevice(w http.ResponseWriter, r *http.Request) {
+	if s.syncMgr == nil {
+		writeError(w, http.StatusServiceUnavailable, "sync manager not configured")
+		return
+	}
+	id := r.PathValue("id")
+	if err := s.syncMgr.DeleteDevice(r.Context(), id); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"deleted": true})
+}
+
+func (s *Server) handleAdminUSBStatus(w http.ResponseWriter, r *http.Request) {
+	if s.syncMgr == nil {
+		writeError(w, http.StatusServiceUnavailable, "sync manager not configured")
+		return
+	}
+	st, err := s.syncMgr.GetUSBStatus(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
+func (s *Server) handleAdminUSBConnect(w http.ResponseWriter, r *http.Request) {
+	if s.syncMgr == nil {
+		writeError(w, http.StatusServiceUnavailable, "sync manager not configured")
+		return
+	}
+	usbSt, adminSt, err := s.syncMgr.ConnectUSB(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"usb":  usbSt,
+		"sync": adminSt,
+	})
+}
+
+func (s *Server) handleAdminSyncFileExport(w http.ResponseWriter, r *http.Request) {
+	if s.syncMgr == nil {
+		writeError(w, http.StatusServiceUnavailable, "sync manager not configured")
+		return
+	}
+	bundle, err := s.syncMgr.ExportOfflineSyncBundle(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, bundle)
+}
+
+func (s *Server) handleAdminSyncFileImport(w http.ResponseWriter, r *http.Request) {
+	if s.syncMgr == nil {
+		writeError(w, http.StatusServiceUnavailable, "sync manager not configured")
+		return
+	}
+	var req lansync.ExchangeRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid mobile sync file json")
+		return
+	}
+	resp, err := s.syncMgr.ImportOfflineClientBundle(r.Context(), req)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
 }

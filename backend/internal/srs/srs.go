@@ -412,6 +412,13 @@ func (s *Service) UndoReview(ctx context.Context, nodeID string) (*model.SRSUndo
 	if _, err := tx.ExecContext(ctx, `DELETE FROM srs_revlogs WHERE id = ?`, revlogID); err != nil {
 		return nil, err
 	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT OR REPLACE INTO srs_revlog_tombstones (revlog_id, node_id, map_id, deleted_at)
+		VALUES (?, ?, ?, ?)`,
+		revlogID, prevCard.NodeID, prevCard.MapID, time.Now().UnixMilli(),
+	); err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
@@ -421,4 +428,35 @@ func (s *Service) UndoReview(ctx context.Context, nodeID string) (*model.SRSUndo
 		UndoneRevlogID: revlogID,
 		Previews:       s.BuildPreviews(prevCard, time.Now()),
 	}, nil
+}
+
+// ReplayCardFromLogs deterministically reconstructs an SRSCard from chronological revlogs.
+func (s *Service) ReplayCardFromLogs(nodeID, mapID string, fallbackDueMs int64, logs []model.SRSRevlog) model.SRSCard {
+	if len(logs) == 0 {
+		return model.SRSCard{
+			NodeID: nodeID,
+			MapID:  mapID,
+			State:  int(fsrs.New),
+			Due:    fallbackDueMs,
+		}
+	}
+	sorted := make([]model.SRSRevlog, len(logs))
+	copy(sorted, logs)
+	sort.Slice(sorted, func(i, j int) bool {
+		if sorted[i].ReviewTime != sorted[j].ReviewTime {
+			return sorted[i].ReviewTime < sorted[j].ReviewTime
+		}
+		return sorted[i].ID < sorted[j].ID
+	})
+	card := fsrs.NewCard()
+	card.Due = time.UnixMilli(sorted[0].ReviewTime)
+	for _, lg := range sorted {
+		if lg.Rating < 1 || lg.Rating > 4 {
+			continue
+		}
+		revTime := time.UnixMilli(lg.ReviewTime)
+		sched := s.params.Repeat(card, revTime)
+		card = sched[fsrs.Rating(lg.Rating)].Card
+	}
+	return fromFSRSCard(nodeID, mapID, card)
 }

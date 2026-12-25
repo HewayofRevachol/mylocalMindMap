@@ -33,6 +33,7 @@ export interface TopBarProps {
   onExport: (fmt: 'json' | 'md') => void;
   onImport: () => void;
   onBackup: () => void;
+  onOpenPhoneSync: () => void;
   onTogglePanMode: () => void;
 }
 
@@ -243,6 +244,9 @@ export function TopBar(props: TopBarProps) {
         <button className="btn" onClick={() => props.onExport('md')} title="导出 Markdown 大纲">导MD</button>
         <button className="btn" onClick={props.onImport} title="导入 JSON 备份">导入</button>
         <button className="btn" onClick={props.onBackup} title="执行 SQLite VACUUM INTO 一致性热备">热备</button>
+        <button className="btn" onClick={props.onOpenPhoneSync} title="开启局域网 Wi-Fi 与 Android 手机双向同步">
+          📱 手机同步
+        </button>
         <button className="btn" onClick={props.onSeedBenchmark} title="生成 3000 节点压测导图">3K压测</button>
         <span className={`sync-pill sync-${syncStatus}`} title={syncMessage || SYNC_LABELS[syncStatus]}>
           {SYNC_LABELS[syncStatus]}

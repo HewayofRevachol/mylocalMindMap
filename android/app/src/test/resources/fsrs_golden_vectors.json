@@ -1,0 +1,266 @@
+[
+  {
+    "name": "all_good",
+    "base_ms": 1798192800000,
+    "steps": [
+      {
+        "rating": 3,
+        "offset_sec": 0,
+        "state": 1,
+        "due_ms": 1798193400000,
+        "stability": 4.1386,
+        "difficulty": 5.1443,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 1,
+        "lapses": 0
+      },
+      {
+        "rating": 3,
+        "offset_sec": 600,
+        "state": 2,
+        "due_ms": 1798539000000,
+        "stability": 4.1386,
+        "difficulty": 5.1443,
+        "elapsed_days": 0,
+        "scheduled_days": 4,
+        "reps": 2,
+        "lapses": 0
+      },
+      {
+        "rating": 3,
+        "offset_sec": 346200,
+        "state": 2,
+        "due_ms": 1799835000000,
+        "stability": 14.73612540223663,
+        "difficulty": 5.1443,
+        "elapsed_days": 4,
+        "scheduled_days": 15,
+        "reps": 3,
+        "lapses": 0
+      },
+      {
+        "rating": 3,
+        "offset_sec": 1383000,
+        "state": 2,
+        "due_ms": 1803204600000,
+        "stability": 41.967602474053834,
+        "difficulty": 5.1443,
+        "elapsed_days": 12,
+        "scheduled_days": 42,
+        "reps": 4,
+        "lapses": 0
+      },
+      {
+        "rating": 3,
+        "offset_sec": 3975000,
+        "state": 2,
+        "due_ms": 1810980600000,
+        "stability": 101.74113851400088,
+        "difficulty": 5.1443,
+        "elapsed_days": 30,
+        "scheduled_days": 102,
+        "reps": 5,
+        "lapses": 0
+      }
+    ]
+  },
+  {
+    "name": "easy_start",
+    "base_ms": 1798192800000,
+    "steps": [
+      {
+        "rating": 4,
+        "offset_sec": 0,
+        "state": 2,
+        "due_ms": 1799143200000,
+        "stability": 10.9355,
+        "difficulty": 3.9437000000000006,
+        "elapsed_days": 0,
+        "scheduled_days": 11,
+        "reps": 1,
+        "lapses": 0
+      },
+      {
+        "rating": 4,
+        "offset_sec": 950400,
+        "state": 2,
+        "due_ms": 1807610400000,
+        "stability": 97.63089232390404,
+        "difficulty": 3.1556914600000003,
+        "elapsed_days": 11,
+        "scheduled_days": 98,
+        "reps": 2,
+        "lapses": 0
+      },
+      {
+        "rating": 3,
+        "offset_sec": 4406400,
+        "state": 2,
+        "due_ms": 1819533600000,
+        "stability": 196.12278119168468,
+        "difficulty": 3.2276790891480003,
+        "elapsed_days": 40,
+        "scheduled_days": 196,
+        "reps": 3,
+        "lapses": 0
+      },
+      {
+        "rating": 2,
+        "offset_sec": 12182400,
+        "state": 2,
+        "due_ms": 1831111200000,
+        "stability": 239.67798290863925,
+        "difficulty": 4.128531026120843,
+        "elapsed_days": 90,
+        "scheduled_days": 240,
+        "reps": 4,
+        "lapses": 0
+      }
+    ]
+  },
+  {
+    "name": "again_and_recover",
+    "base_ms": 1798192800000,
+    "steps": [
+      {
+        "rating": 1,
+        "offset_sec": 0,
+        "state": 1,
+        "due_ms": 1798192860000,
+        "stability": 0.5701,
+        "difficulty": 7.5455000000000005,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 1,
+        "lapses": 0
+      },
+      {
+        "rating": 2,
+        "offset_sec": 60,
+        "state": 1,
+        "due_ms": 1798193460000,
+        "stability": 0.5701,
+        "difficulty": 7.5455000000000005,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 2,
+        "lapses": 0
+      },
+      {
+        "rating": 3,
+        "offset_sec": 660,
+        "state": 2,
+        "due_ms": 1798279860000,
+        "stability": 0.5701,
+        "difficulty": 7.5455000000000005,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 3,
+        "lapses": 0
+      },
+      {
+        "rating": 1,
+        "offset_sec": 173460,
+        "state": 3,
+        "due_ms": 1798366560000,
+        "stability": 0.406658423985783,
+        "difficulty": 9.12151708,
+        "elapsed_days": 2,
+        "scheduled_days": 0,
+        "reps": 4,
+        "lapses": 1
+      },
+      {
+        "rating": 3,
+        "offset_sec": 173760,
+        "state": 2,
+        "due_ms": 1798452960000,
+        "stability": 0.406658423985783,
+        "difficulty": 9.12151708,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 5,
+        "lapses": 1
+      },
+      {
+        "rating": 3,
+        "offset_sec": 432960,
+        "state": 2,
+        "due_ms": 1798884960000,
+        "stability": 2.57718770500309,
+        "difficulty": 8.977541821704,
+        "elapsed_days": 3,
+        "scheduled_days": 3,
+        "reps": 6,
+        "lapses": 1
+      }
+    ]
+  },
+  {
+    "name": "hard_then_lapse",
+    "base_ms": 1798192800000,
+    "steps": [
+      {
+        "rating": 2,
+        "offset_sec": 0,
+        "state": 1,
+        "due_ms": 1798193100000,
+        "stability": 1.4436,
+        "difficulty": 6.3449,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 1,
+        "lapses": 0
+      },
+      {
+        "rating": 3,
+        "offset_sec": 300,
+        "state": 2,
+        "due_ms": 1798279500000,
+        "stability": 1.4436,
+        "difficulty": 6.3449,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 0
+      },
+      {
+        "rating": 2,
+        "offset_sec": 173100,
+        "state": 2,
+        "due_ms": 1798538700000,
+        "stability": 2.463189137875373,
+        "difficulty": 7.132908540000001,
+        "elapsed_days": 2,
+        "scheduled_days": 2,
+        "reps": 3,
+        "lapses": 0
+      },
+      {
+        "rating": 1,
+        "offset_sec": 605100,
+        "state": 3,
+        "due_ms": 1798798200000,
+        "stability": 1.1380277828147023,
+        "difficulty": 8.723861430852,
+        "elapsed_days": 5,
+        "scheduled_days": 0,
+        "reps": 4,
+        "lapses": 1
+      },
+      {
+        "rating": 4,
+        "offset_sec": 605400,
+        "state": 2,
+        "due_ms": 1798971000000,
+        "stability": 1.1380277828147023,
+        "difficulty": 8.723861430852,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 5,
+        "lapses": 1
+      }
+    ]
+  }
+]

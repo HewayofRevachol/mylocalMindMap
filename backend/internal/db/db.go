@@ -69,8 +69,15 @@ func buildDSN(dbPath string) string {
 }
 
 func (d *Database) Migrate() error {
-	_, err := d.SQL.Exec(migrationsSQL)
-	return err
+	if _, err := d.SQL.Exec(migrationsSQL); err != nil {
+		return err
+	}
+	// Idempotent column migration for existing databases: separate learning-meta timestamp
+	_, err := d.SQL.Exec(`ALTER TABLE nodes ADD COLUMN learning_updated_at INTEGER NOT NULL DEFAULT 0`)
+	if err != nil && !strings.Contains(strings.ToLower(err.Error()), "duplicate column") {
+		return err
+	}
+	return nil
 }
 
 func (d *Database) Checkpoint() error {
